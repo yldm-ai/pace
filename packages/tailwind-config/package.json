@@ -1,6 +1,6 @@
 {
   "name": "@pace/tailwind-config",
-  "version": "1.4.45",
+  "version": "1.4.46",
   "private": true,
   "description": "common tailwind configuration across monorepo",
   "license": "AGPL-3.0",

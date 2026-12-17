@@ -13,7 +13,7 @@ What that gets you is the Go API, worker, beat, migrator and collaborative edito
 
 Two things to check before installing:
 
-- **`planeVersion`.** It is the tag applied to every image, so it has to name a release this repository has published — see [releases](https://github.com/yldm-tech/pace/releases) or the packages listed on the repository's ghcr namespace. The chart's own default names an upstream version, which does not exist here.
+- **`planeVersion`.** It is the tag applied to every image, so it has to name a release this repository has published — see [releases](https://github.com/yldm-ai/pace/releases) or the packages listed on the repository's ghcr namespace. The chart's own default names an upstream version, which does not exist here.
 - **The value names.** They were verified against `plane-ce` 1.8.1 (`web.image`, `space.image`, `admin.image`, `live.image`, `api.image`, `worker.image`, `beatworker.image`). A later chart may rename them; `helm show values plane-ce/plane-ce` is the authority for the version you install.
 
 There is no `proxy` override because the chart has no proxy workload — it routes through an ingress instead, so `pace-proxy` has no counterpart in a Kubernetes install.

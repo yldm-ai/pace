@@ -6,9 +6,9 @@ SERVICE_FOLDER=plane-app
 PLANE_INSTALL_DIR=$PWD/$SERVICE_FOLDER
 export APP_RELEASE=stable
 # Where the images come from, registry included. ghcr is what the release workflow can push to with no secret anybody has to create.
-export PLANE_IMAGE_OWNER=ghcr.io/yldm-tech
+export PLANE_IMAGE_OWNER=ghcr.io/yldm-ai
 export PULL_POLICY=${PULL_POLICY:-if_not_present}
-export GH_REPO=yldm-tech/pace
+export GH_REPO=yldm-ai/pace
 export RELEASE_DOWNLOAD_URL="https://github.com/$GH_REPO/releases/download"
 export FALLBACK_DOWNLOAD_URL="https://raw.githubusercontent.com/$GH_REPO/$BRANCH/deployments/cli/community"
 
@@ -692,7 +692,7 @@ if [ -f "$DOCKER_ENV_PATH" ]; then
     CUSTOM_BUILD=$(getEnvValue "CUSTOM_BUILD" "$DOCKER_ENV_PATH")
 
     if [ -z "$PLANE_IMAGE_OWNER" ]; then
-        PLANE_IMAGE_OWNER=ghcr.io/yldm-tech
+        PLANE_IMAGE_OWNER=ghcr.io/yldm-ai
         updateEnvFile "PLANE_IMAGE_OWNER" "$PLANE_IMAGE_OWNER" "$DOCKER_ENV_PATH"
     fi
 

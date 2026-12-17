@@ -5,7 +5,7 @@ description: "Collects per-architecture digests pushed by build-push (push-by-di
 
 inputs:
   docker-image-owner:
-    description: "Registry-qualified owner of the image, e.g. ghcr.io/yldm-tech"
+    description: "Registry-qualified owner of the image, e.g. ghcr.io/yldm-ai"
     required: true
   docker-image-name:
     description: "The name of the Docker image"

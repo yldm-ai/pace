@@ -1,6 +1,6 @@
 {
   "name": "@pace/codemods",
-  "version": "1.4.45",
+  "version": "1.4.46",
   "private": true,
   "scripts": {
     "check:format": "oxfmt --check .",
@@ -21,6 +21,7 @@
     "@types/node": "catalog:",
     "ast-types": "catalog:",
     "jscodeshift": "catalog:",
+    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }

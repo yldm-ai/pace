@@ -64,7 +64,7 @@ x-app-env: &app-env
 # Set PLANE_IMAGE_OWNER to pull the images from somewhere else, registry included.
 services:
   web:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-frontend:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-frontend:${APP_RELEASE:-stable}
     deploy:
       replicas: ${WEB_REPLICAS:-1}
       restart_policy:
@@ -74,7 +74,7 @@ services:
       - worker
 
   space:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-space:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-space:${APP_RELEASE:-stable}
     deploy:
       replicas: ${SPACE_REPLICAS:-1}
       restart_policy:
@@ -85,7 +85,7 @@ services:
       - web
 
   admin:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-admin:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-admin:${APP_RELEASE:-stable}
     deploy:
       replicas: ${ADMIN_REPLICAS:-1}
       restart_policy:
@@ -95,7 +95,7 @@ services:
       - web
 
   live:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-live:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-live:${APP_RELEASE:-stable}
     environment:
       <<: [*live-env, *redis-env]
     deploy:
@@ -107,7 +107,7 @@ services:
       - web
 
   api:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-backend:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-backend:${APP_RELEASE:-stable}
     entrypoint: ["pace-entrypoint-api"]
     deploy:
       replicas: ${API_REPLICAS:-1}
@@ -121,7 +121,7 @@ services:
       - plane-mq
 
   worker:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-backend:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-backend:${APP_RELEASE:-stable}
     entrypoint: ["pace-entrypoint-worker"]
     deploy:
       replicas: ${WORKER_REPLICAS:-1}
@@ -136,7 +136,7 @@ services:
       - plane-mq
 
   beat-worker:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-backend:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-backend:${APP_RELEASE:-stable}
     entrypoint: ["pace-entrypoint-beat"]
     deploy:
       replicas: ${BEAT_WORKER_REPLICAS:-1}
@@ -151,7 +151,7 @@ services:
       - plane-mq
 
   migrator:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-backend:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-backend:${APP_RELEASE:-stable}
     entrypoint: ["pace-entrypoint-migrator"]
     deploy:
       replicas: 1
@@ -212,7 +212,7 @@ services:
 
   # Comment this if you already have a reverse proxy running
   proxy:
-    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}/pace-proxy:${APP_RELEASE:-stable}
+    image: ${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}/pace-proxy:${APP_RELEASE:-stable}
     deploy:
       replicas: 1
       restart_policy:
