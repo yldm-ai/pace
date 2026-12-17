@@ -21,6 +21,7 @@
     "@types/node": "catalog:",
     "ast-types": "catalog:",
     "jscodeshift": "catalog:",
+    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }
