@@ -6,10 +6,10 @@ SERVICE_FOLDER=plane-app
 SCRIPT_DIR=$PWD
 PLANE_INSTALL_DIR=$PWD/$SERVICE_FOLDER
 export APP_RELEASE="stable"
-export PLANE_IMAGE_OWNER=${PLANE_IMAGE_OWNER:-ghcr.io/yldm-tech}
+export PLANE_IMAGE_OWNER=${PLANE_IMAGE_OWNER:-ghcr.io/yldm-ai}
 
 # This repository, not upstream's. It was makeplane/plane, so the installer downloaded upstream's compose file and stood up upstream's Django and Node — none of the Go in this tree.
-export GH_REPO=${GH_REPO:-yldm-tech/pace}
+export GH_REPO=${GH_REPO:-yldm-ai/pace}
 export RELEASE_DOWNLOAD_URL="https://github.com/$GH_REPO/releases/download"
 export FALLBACK_DOWNLOAD_URL="https://raw.githubusercontent.com/$GH_REPO/$BRANCH/deployments/cli/community"
 
@@ -597,7 +597,7 @@ if [ -f "$DOCKER_ENV_PATH" ]; then
     APP_RELEASE=$(getEnvValue "APP_RELEASE" "$DOCKER_ENV_PATH")
 
     if [ -z "$PLANE_IMAGE_OWNER" ]; then
-        PLANE_IMAGE_OWNER=ghcr.io/yldm-tech
+        PLANE_IMAGE_OWNER=ghcr.io/yldm-ai
         updateEnvFile "PLANE_IMAGE_OWNER" "$PLANE_IMAGE_OWNER" "$DOCKER_ENV_PATH"
     fi
 

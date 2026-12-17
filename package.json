@@ -4,7 +4,7 @@
   "private": true,
   "description": "Project management that keeps pace with the work",
   "license": "AGPL-3.0",
-  "repository": "https://github.com/yldm-tech/pace.git",
+  "repository": "https://github.com/yldm-ai/pace.git",
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --concurrency=18",

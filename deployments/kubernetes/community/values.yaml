@@ -5,29 +5,29 @@
 #   helm repo add plane-ce https://helm.plane.so/
 #   helm install plane plane-ce/plane-ce -f values.yaml
 #
-# planeVersion is the tag applied to every image above, so it has to name a release this repository has actually published. Check https://github.com/yldm-tech/pace/releases, or the package listing on ghcr, before installing.
+# planeVersion is the tag applied to every image above, so it has to name a release this repository has actually published. Check https://github.com/yldm-ai/pace/releases, or the package listing on ghcr, before installing.
 #
 # There is no proxy entry: the chart routes through an ingress instead, so pace-proxy has no counterpart here.
 
 planeVersion: stable
 
 web:
-  image: ghcr.io/yldm-tech/pace-frontend
+  image: ghcr.io/yldm-ai/pace-frontend
 
 space:
-  image: ghcr.io/yldm-tech/pace-space
+  image: ghcr.io/yldm-ai/pace-space
 
 admin:
-  image: ghcr.io/yldm-tech/pace-admin
+  image: ghcr.io/yldm-ai/pace-admin
 
 live:
-  image: ghcr.io/yldm-tech/pace-live
+  image: ghcr.io/yldm-ai/pace-live
 
 api:
-  image: ghcr.io/yldm-tech/pace-backend
+  image: ghcr.io/yldm-ai/pace-backend
 
 worker:
-  image: ghcr.io/yldm-tech/pace-backend
+  image: ghcr.io/yldm-ai/pace-backend
 
 beatworker:
-  image: ghcr.io/yldm-tech/pace-backend
+  image: ghcr.io/yldm-ai/pace-backend

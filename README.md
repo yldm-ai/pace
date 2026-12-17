@@ -37,12 +37,12 @@ The migration is intentionally incremental. Django remains the behavioral refere
 
 | Stage                                               | Scope                                                   | Status    |
 | --------------------------------------------------- | ------------------------------------------------------- | --------- |
-| [PR #1](https://github.com/yldm-tech/pace/pull/1)   | Pace brand update                                       | Complete  |
-| [PR #2](https://github.com/yldm-tech/pace/pull/2)   | Go API foundation (Gin, GORM, PostgreSQL, proxy wiring) | Complete  |
-| [PR #8](https://github.com/yldm-tech/pace/pull/8)   | Authentication (`/auth/`)                               | Complete  |
-| [PR #9](https://github.com/yldm-tech/pace/pull/9)   | User, profile, and account APIs                         | Complete  |
-| [PR #10](https://github.com/yldm-tech/pace/pull/10) | Core Workspace APIs                                     | Complete  |
-| [PR #11](https://github.com/yldm-tech/pace/pull/11) | Workspace Themes                                        | In review |
+| [PR #1](https://github.com/yldm-ai/pace/pull/1)   | Pace brand update                                       | Complete  |
+| [PR #2](https://github.com/yldm-ai/pace/pull/2)   | Go API foundation (Gin, GORM, PostgreSQL, proxy wiring) | Complete  |
+| [PR #8](https://github.com/yldm-ai/pace/pull/8)   | Authentication (`/auth/`)                               | Complete  |
+| [PR #9](https://github.com/yldm-ai/pace/pull/9)   | User, profile, and account APIs                         | Complete  |
+| [PR #10](https://github.com/yldm-ai/pace/pull/10) | Core Workspace APIs                                     | Complete  |
+| [PR #11](https://github.com/yldm-ai/pace/pull/11) | Workspace Themes                                        | In review |
 
 Migration rules:
 
@@ -79,7 +79,7 @@ WORKSPACE_TEST_DATABASE_URL=postgres://... \
 
 ## Community and contributing
 
-Open an issue or pull request in the [Pace repository](https://github.com/yldm-tech/pace). Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting changes. Security issues should be reported privately to the maintainers rather than disclosed in a public issue.
+Open an issue or pull request in the [Pace repository](https://github.com/yldm-ai/pace). Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting changes. Security issues should be reported privately to the maintainers rather than disclosed in a public issue.
 
 ## License
 

@@ -2,7 +2,7 @@
 
 # Plane Project Setup Script
 # This script prepares the local development environment by setting up all necessary .env files
-# https://github.com/yldm-tech/pace
+# https://github.com/yldm-ai/pace
 
 # Set colors for output messages
 GREEN='\033[0;32m'
@@ -94,6 +94,6 @@ if [ "$success" = true ]; then
     echo -e "\n${GREEN}Happy coding! 🚀${NC}"
 else
     echo -e "${RED}✗${NC} Some issues occurred during setup. Please check the errors above.\n"
-    echo -e "For help, visit: ${BLUE}https://github.com/yldm-tech/pace${NC}"
+    echo -e "For help, visit: ${BLUE}https://github.com/yldm-ai/pace${NC}"
     exit 1
 fi

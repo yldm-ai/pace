@@ -5,7 +5,7 @@
 # Both build-push and merge-manifest call this, so a per-arch build and the manifest merge that tags it can never disagree about what the tag should be. If this logic is ever duplicated instead, drift silently publishes images under tags that the release notes and compose files do not reference.
 #
 # Reads configuration from the environment:
-#   IMG_OWNER      required, the registry-qualified owner, e.g. ghcr.io/yldm-tech
+#   IMG_OWNER      required, the registry-qualified owner, e.g. ghcr.io/yldm-ai
 #   IMG_NAME       required, e.g. pace-backend
 #   BUILD_RELEASE  "true" selects the release tag regime
 #   IS_PRERELEASE  "true" suppresses the :stable tag on a release

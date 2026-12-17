@@ -1,7 +1,7 @@
 # Tracks whatever the newest release tagged :stable, the same default the compose file uses. It was pinned to an upstream version that this fork has never published, so the build could only fail.
 ARG PLANE_VERSION=stable
 # Where the per-service images are pulled from. It was makeplane, which is upstream's: those images are Django and Node, and this one is assembled out of Go binaries. The registry is ghcr because that is the one the release workflow can push to without a secret anybody has to create.
-ARG PLANE_IMAGE_OWNER=ghcr.io/yldm-tech
+ARG PLANE_IMAGE_OWNER=ghcr.io/yldm-ai
 FROM --platform=$BUILDPLATFORM tonistiigi/binfmt AS binfmt
 
 # **************************************************

@@ -8,7 +8,7 @@ description: "Builds an image and pushes it to the GitHub Container Registry"
 inputs:
   # Docker Image Options
   docker-image-owner:
-    description: "Registry-qualified owner of the image, e.g. ghcr.io/yldm-tech"
+    description: "Registry-qualified owner of the image, e.g. ghcr.io/yldm-ai"
     required: true
   docker-image-name:
     description: "The name of the Docker image"
