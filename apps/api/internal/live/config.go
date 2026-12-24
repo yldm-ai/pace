@@ -9,6 +9,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 )
 
 // Config is the live service's environment, with the same names, the same defaults and the same idea of what is required as the service it replaces. A missing or malformed value is fatal at startup rather than at the first request.
@@ -25,6 +27,8 @@ type Config struct {
 	RedisHost            string
 	RedisPort            int
 	RedisURL             string
+	// Errors reports a request that panicked to the operator's own Sentry project. Nil reports nothing.
+	Errors *errtrack.Client
 }
 
 // LoadConfig reads the process environment. The two rules worth stating: API_BASE_URL has to be a url and LIVE_SERVER_SECRET_KEY has to be set, and nothing else is required.

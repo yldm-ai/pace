@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yldm-tech/pace/apps/api/internal/auth"
 	"github.com/yldm-tech/pace/apps/api/internal/drf"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"gorm.io/gorm"
 )
 
@@ -187,6 +188,7 @@ func (handler *Handler) respond(c *gin.Context, status int, payload any) {
 
 // internalError is what every unrecognised failure on the console's API answers with. The error itself is only ever logged: the console is told nothing about it, because the operator reading the console is not the one reading the logs.
 func (handler *Handler) internalError(c *gin.Context, err error) {
+	errtrack.Cause(c, err)
 	slog.Error("instances request failed", "path", c.Request.URL.Path, "error", err)
 	c.JSON(http.StatusInternalServerError, gin.H{"error": "Something went wrong please try again later"})
 }

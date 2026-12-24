@@ -19,13 +19,16 @@ import (
 	"github.com/yldm-tech/pace/apps/api/internal/auth"
 	"github.com/yldm-tech/pace/apps/api/internal/config"
 	"github.com/yldm-tech/pace/apps/api/internal/database"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"github.com/yldm-tech/pace/apps/api/internal/httpsafe"
 	"github.com/yldm-tech/pace/apps/api/internal/storage"
 	"github.com/yldm-tech/pace/apps/api/internal/worker"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	reports := errtrack.FromEnv("pace-worker")
+	defer reports.Close(errtrack.FlushWait)
+	logger := slog.New(reports.Handler(slog.NewJSONHandler(os.Stdout, nil)))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -33,11 +36,13 @@ func main() {
 	settings, err := config.Load()
 	if err != nil {
 		logger.Error("load configuration", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	connection, err := database.Open(ctx, settings)
 	if err != nil {
 		logger.Error("open database", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	defer connection.SQL.Close()
@@ -63,6 +68,7 @@ func main() {
 	deletions, err := worker.NewDeletionTasks(db, logger)
 	if err != nil {
 		logger.Error("load relation graph", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	// settings reads this one with a bare int() and a default of 60.
@@ -133,6 +139,7 @@ func main() {
 	emailSend, err := worker.NewEmailSendTasks(db, redisClient, emailDefaults, repository, nil, logger)
 	if err != nil {
 		logger.Error("prepare the notification email", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 
@@ -152,6 +159,7 @@ func main() {
 	assets.SetUnuploadedAssetDeleteDays(retentionDays("UNUPLOADED_ASSET_DELETE_DAYS", worker.DefaultUnuploadedAssetDeleteDays))
 
 	consumer := worker.NewConsumer(settings.Auth.AMQPURL, workerQueue(), logger)
+	consumer.SetErrors(reports)
 	tasks.Register(consumer)
 	maintenance.Register(consumer)
 	deletions.Register(consumer)

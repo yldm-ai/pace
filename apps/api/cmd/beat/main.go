@@ -19,11 +19,14 @@ import (
 	"github.com/yldm-tech/pace/apps/api/internal/beat"
 	"github.com/yldm-tech/pace/apps/api/internal/config"
 	"github.com/yldm-tech/pace/apps/api/internal/database"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"github.com/yldm-tech/pace/apps/api/internal/worker"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	reports := errtrack.FromEnv("pace-beat")
+	defer reports.Close(errtrack.FlushWait)
+	logger := slog.New(reports.Handler(slog.NewJSONHandler(os.Stdout, nil)))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -31,11 +34,13 @@ func main() {
 	settings, err := config.Load()
 	if err != nil {
 		logger.Error("load configuration", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	connection, err := database.Open(ctx, settings)
 	if err != nil {
 		logger.Error("open database", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	defer connection.SQL.Close()
@@ -46,6 +51,7 @@ func main() {
 	staticSchedule := beat.StaticSchedule(metricsPushInterval())
 	if err := store.SyncStatic(ctx, staticSchedule, time.Now().UTC()); err != nil {
 		logger.Error("sync the static schedule", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	logger.Info("static schedule synced", "entries", len(staticSchedule))
@@ -55,8 +61,10 @@ func main() {
 
 	scheduler := beat.NewScheduler(store, publisher, logger)
 	logger.Info("beat starting")
+	defer reports.Repanic("beat panicked", "")
 	if err := scheduler.Run(ctx); err != nil && ctx.Err() == nil {
 		logger.Error("beat stopped", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	logger.Info("beat stopped")

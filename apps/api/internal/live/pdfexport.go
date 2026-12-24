@@ -47,6 +47,9 @@ type pdfError struct {
 
 func (e *pdfError) Error() string { return e.message }
 
+// HTTPStatus is the status the failure is answered with.
+func (e *pdfError) HTTPStatus() int { return e.status }
+
 // exportPDF draws a page as a PDF.
 //
 // It is the one route here whose answer is not JSON, and the one whose output cannot be compared with the service it replaces: the original lays a page out with a flexbox engine and this flows blocks down the page. The same fonts are embedded and every measurement comes from the original's own stylesheet, so a page looks like the same page without being the same bytes.
@@ -75,7 +78,7 @@ func (s *Server) exportPDF(c *gin.Context) {
 	if err != nil {
 		var failure *pdfError
 		if errors.As(err, &failure) {
-			s.logger.Error("could not export a page as a pdf", "page", request.PageID, "error", failure.message)
+			s.logger.Error("could not export a page as a pdf", "page", request.PageID, "error", failure)
 			c.JSON(failure.status, gin.H{"message": failure.message})
 			return
 		}

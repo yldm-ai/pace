@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/yldm-tech/pace/apps/api/internal/auth"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"github.com/yldm-tech/pace/apps/api/internal/storage"
 	"gorm.io/gorm"
 )
@@ -80,6 +81,7 @@ func (handler *Handler) Register(router gin.IRouter) {
 }
 
 func (handler *Handler) serverError(c *gin.Context, err error) {
+	errtrack.Cause(c, err)
 	slog.Error("space request failed", "path", c.Request.URL.Path, "error", err)
 	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
 		"error": "Something went wrong please try again later",
