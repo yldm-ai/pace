@@ -1,0 +1,43 @@
+# Releases every merge. check-version.yml makes each pull request raise the version in package.json; when that version reaches main and has no tag yet, this starts "Branch Build CE" as a release, which builds and publishes the images, creates the GitHub release and tags the images for the cluster.
+name: Auto release
+
+on:
+  push:
+    branches: [main]
+  # To start again after a failed release.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start the release of a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="v$(jq -r .version package.json)"
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$version in package.json is not a version of the form X.Y.Z"
+            exit 1
+          fi
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$version")" ]; then
+            echo "::notice::$version is already released."
+            exit 0
+          fi
+          # A dispatch is what GITHUB_TOKEN may start. A release still building when the next merge lands is cancelled by build-branch.yml's concurrency group, and the newer version contains it.
+          gh workflow run build-branch.yml --ref main -f build_type=Release -f releaseVersion="$version" -f isPrerelease=false
+          echo "::notice::Started the release of $version."

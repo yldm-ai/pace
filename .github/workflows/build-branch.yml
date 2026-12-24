@@ -701,3 +701,35 @@ jobs:
           done
           echo "::error::$REL_VERSION is not a published release after five attempts. The images may well have been pushed -- check ghcr before re-running the whole build."
           exit 1
+
+  # Production follows these tags: argocd-image-updater in yldm-ai/yldm-platform rolls out the highest plain X.Y.Z. They are added only once all six images and the release exist, within a few seconds of each other, so the cluster never takes part of a release. The proxy comes last, because a proxy newer than the API could route a path the API does not serve.
+  publish_deploy_tags:
+    if: ${{ needs.branch_build_setup.outputs.build_type == 'Release' && needs.branch_build_setup.outputs.build_prerelease != 'true' }}
+    name: Tag Images for Deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [branch_build_setup, publish_release]
+    env:
+      OWNER: ${{ needs.branch_build_setup.outputs.dh_owner }}
+      REL_VERSION: ${{ needs.branch_build_setup.outputs.release_version }}
+      IMAGES: >-
+        ${{ needs.branch_build_setup.outputs.dh_img_backend }}
+        ${{ needs.branch_build_setup.outputs.dh_img_live }}
+        ${{ needs.branch_build_setup.outputs.dh_img_space }}
+        ${{ needs.branch_build_setup.outputs.dh_img_admin }}
+        ${{ needs.branch_build_setup.outputs.dh_img_web }}
+        ${{ needs.branch_build_setup.outputs.dh_img_proxy }}
+    steps:
+      - name: Login to the GitHub Container Registry
+        uses: docker/login-action@v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag the six images with the plain version
+        run: |
+          set -euo pipefail
+          for image in $IMAGES; do
+            docker buildx imagetools create -t "$OWNER/$image:${REL_VERSION#v}" "$OWNER/$image:$REL_VERSION"
+          done
