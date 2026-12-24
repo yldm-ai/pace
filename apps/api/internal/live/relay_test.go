@@ -76,9 +76,24 @@ func waitForSubscribers(t *testing.T, server *Server, name string, want int64) {
 	t.Fatalf("redis reports %d subscriber(s) on %s after five seconds, want %d", seen, channel, want)
 }
 
+// waitForConnection blocks until a client is attached to the document on its server.
+//
+// The server confirms its subscription first and attaches the client that opened the page afterwards. In between, a change from the other server reaches the document but is passed on to nobody. A real client is not hurt by that, because the first thing it does is ask for whatever it is missing; the clients in these tests only listen.
+func waitForConnection(t *testing.T, server *Server, name string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if document := server.hub.Document(name); document != nil && len(document.currentConnections()) > 0 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("no client was attached to %s after five seconds", name)
+}
+
 // TestAChangeOnOneServerReachesTheOther is the whole reason the relay exists: two people editing one page do not necessarily reach the same server.
 func TestAChangeOnOneServerReachesTheOther(t *testing.T) {
-	_, first, firstAddress, _, secondAddress := twoServers(t)
+	_, first, firstAddress, second, secondAddress := twoServers(t)
 
 	here := dial(t, firstAddress)
 	here.authenticate(testPageID, "a-user")
@@ -90,6 +105,7 @@ func TestAChangeOnOneServerReachesTheOther(t *testing.T) {
 
 	// Being authenticated is not the same as being subscribed. The document is taken up after the handshake, on the server's own schedule, and Redis pub/sub keeps no backlog -- so a change published before the far server has confirmed its subscription is not delayed, it is discarded. On a loaded machine that is the whole test: it saw zero frames in ten seconds while both servers were working correctly. Both servers share one Redis, so one question covers the pair.
 	waitForSubscribers(t, first, testPageID, 2)
+	waitForConnection(t, second, testPageID)
 
 	document, err := ydoc.ParseHTML("<p>across the cluster</p>")
 	if err != nil {
