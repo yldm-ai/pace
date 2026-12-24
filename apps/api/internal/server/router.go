@@ -8,6 +8,7 @@ import (
 	redis "github.com/redis/go-redis/v9"
 	"github.com/yldm-tech/pace/apps/api/internal/auth"
 	"github.com/yldm-tech/pace/apps/api/internal/drf"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"github.com/yldm-tech/pace/apps/api/internal/externalapi"
 	instancesapi "github.com/yldm-tech/pace/apps/api/internal/instances"
 	projectapi "github.com/yldm-tech/pace/apps/api/internal/project"
@@ -37,6 +38,8 @@ type Dependencies struct {
 	InstanceMailer instancesapi.Mailer
 	// LLMBaseURL is where the assistant asks for its completions. Empty means OpenAI's own.
 	LLMBaseURL string
+	// Errors reports what the server fails on to the operator's own Sentry project. Nil, which is what it is unless they set one, reports nothing.
+	Errors *errtrack.Client
 }
 
 // InstanceSettings are the four settings only the admin console reads.
@@ -50,6 +53,9 @@ type InstanceSettings struct {
 func NewRouter(dependencies Dependencies) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
+	if dependencies.Errors != nil {
+		router.Use(dependencies.Errors.Middleware())
+	}
 	router.Use(requireUUIDPathParameters())
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     dependencies.CORSOrigins,

@@ -47,6 +47,9 @@ func (s *Server) newRouter() *gin.Engine {
 	// Express matches a route with or without its trailing slash and answers both the same way, where Gin would redirect. Every route is therefore registered under both spellings and the redirect is turned off.
 	router.RedirectTrailingSlash = false
 	router.Use(gin.Recovery())
+	if s.config.Errors != nil {
+		router.Use(s.config.Errors.Middleware())
+	}
 	router.Use(securityHeaders())
 	router.Use(crossOriginHeaders(s.config.CORSAllowedOrigins))
 

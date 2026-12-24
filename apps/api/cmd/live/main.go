@@ -10,11 +10,14 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"github.com/yldm-tech/pace/apps/api/internal/live"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	reports := errtrack.FromEnv("pace-live")
+	defer reports.Close(errtrack.FlushWait)
+	logger := slog.New(reports.Handler(slog.NewJSONHandler(os.Stdout, nil)))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -22,12 +25,15 @@ func main() {
 	config, err := live.LoadConfig()
 	if err != nil {
 		logger.Error("load configuration", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 
+	config.Errors = reports
 	server := live.NewServer(config, logger)
 	if err := server.Run(ctx); err != nil {
 		logger.Error("live server stopped", "error", err)
+		reports.Close(errtrack.FlushWait)
 		os.Exit(1)
 	}
 	logger.Info("live server shut down")

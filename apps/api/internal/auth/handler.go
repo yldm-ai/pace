@@ -15,6 +15,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	zxcvbn "github.com/nbutton23/zxcvbn-go"
 	"github.com/yldm-tech/pace/apps/api/internal/drf"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 )
 
 type Handler struct {
@@ -1052,6 +1053,7 @@ func (handler *Handler) allow(c *gin.Context, redirect bool, baseURL, nextPath s
 }
 
 func (handler *Handler) internalError(c *gin.Context, err error) {
+	errtrack.Cause(c, err)
 	log.Printf("authentication request failed: %v", err)
 	c.JSON(http.StatusInternalServerError, authError(ErrorAuthenticationFailed, "AUTHENTICATION_FAILED", nil).Response())
 }

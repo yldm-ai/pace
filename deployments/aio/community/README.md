@@ -103,6 +103,11 @@ docker run --name myaio --rm -it \
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
 
+#### Error Reports
+
+- `SENTRY_DSN`: DSN of a Sentry project of your own to report server errors to (default: empty, nothing is reported)
+- `SENTRY_ENVIRONMENT`: Environment the reports name (default: `production`)
+
 ## Port Mapping
 
 The following ports are exposed:

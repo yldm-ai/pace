@@ -48,6 +48,9 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("%s %s: %d: %s", e.Method, e.Path, e.StatusCode, e.Message)
 }
 
+// HTTPStatus is the status the API answered, zero when it answered nothing.
+func (e *APIError) HTTPStatus() int { return e.StatusCode }
+
 // request performs one call and hands back the body. A status outside 2xx is an error carrying that status, except for a redirect, which the caller may want to read the location off.
 func (c *APIClient) request(ctx context.Context, method, path, cookie string, body any, query map[string]string) (*http.Response, []byte, error) {
 	var reader io.Reader

@@ -12,6 +12,7 @@ import (
 	"context"
 	"github.com/gin-gonic/gin"
 	"github.com/yldm-tech/pace/apps/api/internal/drf"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"gorm.io/gorm"
 
 	"github.com/yldm-tech/pace/apps/api/internal/storage"
@@ -94,6 +95,7 @@ func (handler *Handler) Register(router gin.IRouter) {
 
 // serverError is the catch-all the base view maps an unrecognised failure to. Every message the external API answers with is its own: the session API's wording appears nowhere here.
 func (handler *Handler) serverError(c *gin.Context, err error) {
+	errtrack.Cause(c, err)
 	slog.Error("external api request failed", "path", c.Request.URL.Path, "error", err)
 	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
 		"error": "Something went wrong please try again later",

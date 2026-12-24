@@ -19,6 +19,7 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 )
 
 // DefaultQueue is the queue the Go worker consumes. Publishers route only the
@@ -38,6 +39,8 @@ type Consumer struct {
 	prefetch int
 	// running counts the tasks held until their eta, so a shutdown can wait for them.
 	running sync.WaitGroup
+	// reports is told of a task that panicked before the panic takes the process down, as it always has. Nil reports nothing.
+	reports *errtrack.Client
 }
 
 func NewConsumer(brokerURL, queue string, logger *slog.Logger) *Consumer {
@@ -55,6 +58,9 @@ func NewConsumer(brokerURL, queue string, logger *slog.Logger) *Consumer {
 		prefetch:  4,
 	}
 }
+
+// SetErrors names where a task's panic is reported. What a task returns needs no such thing: it is logged, and the logger reports it.
+func (consumer *Consumer) SetErrors(reports *errtrack.Client) { consumer.reports = reports }
 
 func (consumer *Consumer) Register(taskName string, handler Handler) {
 	consumer.handlers[taskName] = handler
@@ -156,6 +162,7 @@ func (consumer *Consumer) prepare(delivery amqp.Delivery) (task, bool) {
 }
 
 func (consumer *Consumer) handle(ctx context.Context, ready task) {
+	defer consumer.reports.Repanic("task panicked", ready.name)
 	delivery, logger, handler := ready.delivery, ready.logger, ready.handler
 	arguments, keywords := ready.arguments, ready.keywords
 	if wait := etaDelay(delivery.Headers["eta"], time.Now()); wait > 0 {
@@ -165,6 +172,7 @@ func (consumer *Consumer) handle(ctx context.Context, ready task) {
 		consumer.running.Add(1)
 		go func() {
 			defer consumer.running.Done()
+			defer consumer.reports.Repanic("task panicked", ready.name)
 			timer := time.NewTimer(wait)
 			defer timer.Stop()
 			select {

@@ -13,6 +13,7 @@ import (
 	"github.com/yldm-tech/pace/apps/api/internal/auth"
 	"github.com/yldm-tech/pace/apps/api/internal/config"
 	"github.com/yldm-tech/pace/apps/api/internal/database"
+	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 	"github.com/yldm-tech/pace/apps/api/internal/instances"
 	"github.com/yldm-tech/pace/apps/api/internal/server"
 	"github.com/yldm-tech/pace/apps/api/internal/worker"
@@ -20,9 +21,18 @@ import (
 )
 
 func main() {
+	reports := errtrack.FromEnv("pace-api")
+	defer reports.Close(errtrack.FlushWait)
+	// log.Fatal runs no deferred call, so what stopped the start is reported and sent before it.
+	fatal := func(message string, err error) {
+		reports.Report(message, err)
+		reports.Close(errtrack.FlushWait)
+		log.Fatal(err)
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		fatal("load configuration", err)
 	}
 
 	rootContext, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -30,17 +40,17 @@ func main() {
 
 	connection, err := database.Open(rootContext, cfg)
 	if err != nil {
-		log.Fatal(err)
+		fatal("open database", err)
 	}
 	defer connection.SQL.Close()
 	redisClient, err := auth.OpenRedis(rootContext, cfg.Auth.RedisURL)
 	if err != nil {
-		log.Fatal(err)
+		fatal("open redis", err)
 	}
 	defer redisClient.Close()
 	authLimiter, err := auth.NewRedisRateLimiter(redisClient, cfg.Auth.AuthenticationRateLimit)
 	if err != nil {
-		log.Fatal(err)
+		fatal("prepare the authentication rate limit", err)
 	}
 	avatarStore, err := auth.NewS3AvatarStore(rootContext, auth.AvatarStoreSettings{
 		AccessKey: cfg.Auth.AWSAccessKeyID, SecretKey: cfg.Auth.AWSSecretAccessKey,
@@ -90,6 +100,7 @@ func main() {
 			},
 			InstanceMailer: instanceMailer(connection.GORM, cfg),
 			LLMBaseURL:     os.Getenv("LLM_BASE_URL"),
+			Errors:         reports,
 		}),
 		// None of these four is a load-shedding budget. A request slow enough to reach one of them is cut off mid-flight, so each is set above the slowest legitimate request of its class rather than at it; what they buy is that a client which stopped talking can no longer hold a connection, and its goroutine, open for as long as the process lives.
 		//
@@ -113,6 +124,7 @@ func main() {
 	case err := <-serverErrors:
 		if !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("HTTP server stopped unexpectedly: %v", err)
+			reports.Report("HTTP server stopped unexpectedly", err)
 		}
 	}
 
