@@ -2,7 +2,7 @@
 //
 // It hooks in at two places and no call site knows about it: a slog handler that reports every record at slog.LevelError (the worker, the beat and the live server log that way), and a gin middleware that reports the error behind a 5xx answer and any panic (the API).
 //
-// A report says what the code says and nothing of the installation's data: the message, which is a constant of the code; the Go types of the error, with PostgreSQL's SQLSTATE or the status another service answered; the method and the route's template, never the path; the name of the task; and the functions, files and lines of the stack. An error's text, a panic's value and every other attribute, which may name a person, a page or a workspace, stay in the log.
+// A report says what the code says and nothing of the installation's data: the message, which is a constant of the code; the Go types of the error, with PostgreSQL's SQLSTATE, the name of a table it says does not exist, or the status another service answered; the method and the route's template, never the path; the name of the task; and the functions, files and lines of the stack. An error's text, a panic's value and every other attribute, which may name a person, a page or a workspace, stay in the log.
 package errtrack
 
 import (

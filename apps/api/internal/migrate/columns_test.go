@@ -1,7 +1,9 @@
 package migrate
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -52,6 +54,44 @@ func TestEveryInsertFillsTheRequiredColumns(t *testing.T) {
 				t.Errorf("%s:%d writes to %s and does not supply %s, which is NOT NULL with no database default", write.file, write.line, write.table, column)
 			}
 		}
+	}
+}
+
+// TestEveryTableNamedInAQueryExists is the same guard for the table itself, over every Table("x") and every TableName rather than only the inserts.
+//
+// The nightly sweep of expired export links read "exporter_histories", after the Django model, where db_table is "exporters". Its only test checked a constant, so it failed every night with SQLSTATE 42P01.
+//
+// A name put together at runtime, or written inside raw SQL, is out of its sight.
+func TestEveryTableNamedInAQueryExists(t *testing.T) {
+	schema := columnsByTable(t)
+	named := regexp.MustCompile(`\bTable\("([a-z_0-9]+)|TableName\(\) string\s*\{\s*return "([a-z_0-9]+)"`)
+	found := 0
+	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		contents, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		source := string(contents)
+		for _, match := range named.FindAllStringSubmatchIndex(source, -1) {
+			start, end := match[2], match[3]
+			if start < 0 {
+				start, end = match[4], match[5]
+			}
+			found++
+			if table := source[start:end]; schema[table] == nil {
+				t.Errorf("%s:%d names %q, which is not a table in the recorded schema", path, 1+strings.Count(source[:start], "\n"), table)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found < 100 {
+		t.Fatalf("only %d table names found, so this guard is not reading the source", found)
 	}
 }
 

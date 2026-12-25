@@ -47,6 +47,8 @@ func (tasks *NightlyTasks) Register(consumer *Consumer) {
 
 // deleteOldExportLinks reproduces delete_old_s3_link: the spreadsheet goes out of the bucket and the row keeps everything but its url.
 //
+// The table is "exporters": the model is ExporterHistory, but its db_table is not named after it.
+//
 // The row is not deleted and neither is its key — only the url is cleared. So the history still says an export was made and what it was called; it just no longer offers a way to fetch it.
 func (tasks *NightlyTasks) deleteOldExportLinks(ctx context.Context, _ []any, _ map[string]any) error {
 	now := tasks.clock().UTC()
@@ -55,7 +57,7 @@ func (tasks *NightlyTasks) deleteOldExportLinks(ctx context.Context, _ []any, _ 
 		ID  string `gorm:"column:id"`
 		Key string `gorm:"column:key"`
 	}
-	err := tasks.db.WithContext(ctx).Table("exporter_histories").Select("id, key").
+	err := tasks.db.WithContext(ctx).Table("exporters").Select("id, key").
 		Where("url IS NOT NULL AND created_at <= ? AND deleted_at IS NULL", cutoff).Scan(&rows).Error
 	if err != nil {
 		return err
@@ -68,7 +70,7 @@ func (tasks *NightlyTasks) deleteOldExportLinks(ctx context.Context, _ []any, _ 
 					"export", row.ID, "object", row.Key, "error", err)
 			}
 		}
-		err := tasks.db.WithContext(ctx).Table("exporter_histories").
+		err := tasks.db.WithContext(ctx).Table("exporters").
 			Where("id = ?", row.ID).Update("url", nil).Error
 		if err != nil {
 			return err

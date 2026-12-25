@@ -7,11 +7,20 @@ import (
 	"strings"
 
 	"github.com/getsentry/sentry-go"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var sqlState = regexp.MustCompile(`^[0-9A-Z]{5}$`)
 
+// undefinedTable is the SQLSTATE of a query that names a table the database does not have.
+const undefinedTable = "42P01"
+
+// missingRelation is the whole message PostgreSQL gives that error. The name has to be a plain lower-case identifier, which is what every table of the schema is called and what an address, a URL or a sentence is not. A server that answers in another language does not match, and its name is left out.
+var missingRelation = regexp.MustCompile(`^relation "([a-z_][a-z0-9_]{0,62})" does not exist$`)
+
 // Kind is the Go types err wraps, outermost first, with the SQLSTATE of a PostgreSQL error and the status another service answered. It is never an error's text; an error that is nothing but text has no kind.
+//
+// The one thing read out of a text is the name of a table that does not exist. It comes from the query, so it is a constant of the code like the rest, and without it the report does not say what is missing.
 func Kind(err error) string {
 	var kinds []string
 	var walk func(error)
@@ -37,6 +46,12 @@ func Kind(err error) string {
 	var sql interface{ SQLState() string }
 	if errors.As(err, &sql) && sqlState.MatchString(sql.SQLState()) {
 		kinds = append(kinds, "SQLSTATE "+sql.SQLState())
+	}
+	var postgres *pgconn.PgError
+	if errors.As(err, &postgres) && postgres.Code == undefinedTable {
+		if name := missingRelation.FindStringSubmatch(postgres.Message); name != nil {
+			kinds = append(kinds, "no relation "+name[1])
+		}
 	}
 	var answered interface{ HTTPStatus() int }
 	if errors.As(err, &answered) && answered.HTTPStatus() > 0 {
