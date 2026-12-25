@@ -2,12 +2,6 @@ name: Go API
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/go-api.yml"
-      - "apps/api/**"
-      - "packages/editor/**"
-      - "apps/proxy/Caddyfile.ce"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
