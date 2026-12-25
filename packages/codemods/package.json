@@ -1,6 +1,6 @@
 {
   "name": "@pace/codemods",
-  "version": "1.4.48",
+  "version": "1.4.49",
   "private": true,
   "scripts": {
     "check:format": "oxfmt --check .",

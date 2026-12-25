@@ -6,7 +6,7 @@ This directory contains the incremental Gin, GORM, and PostgreSQL replacement fo
 
 With `SENTRY_DSN` unset nothing is reported and nothing connects to Sentry. Set to the DSN of a project of the operator's own, the API, worker, beat and live processes report their errors and panics to it, through `internal/errtrack`. `SENTRY_ENVIRONMENT` defaults to `production` and `SENTRY_RELEASE` to `unknown`. A DSN that is not valid is logged and leaves reporting off.
 
-A report holds the log message, which is a constant of the code; the Go types of the error, with a SQLSTATE or the status another service answered; the method and the route's template; the task's name; and the stack. It never holds an error's text, a panic's value, an account, an address, a header, a URL or a body. The same error is reported at most once in five minutes per process. A handler that logs its own 5xx passes the error to `errtrack.Cause`, or the answer is not reported.
+A report holds the log message, which is a constant of the code; the Go types of the error, with a SQLSTATE, the name of a table the database says does not exist, or the status another service answered; the method and the route's template; the task's name; and the stack. It never holds an error's text, a panic's value, an account, an address, a header, a URL or a body. The same error is reported at most once in five minutes per process. A handler that logs its own 5xx passes the error to `errtrack.Cause`, or the answer is not reported.
 
 ## The space app is a third application
 

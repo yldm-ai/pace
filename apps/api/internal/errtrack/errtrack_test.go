@@ -235,6 +235,36 @@ func TestKindNamesTypesOnly(t *testing.T) {
 	}
 }
 
+func TestAMissingTableIsNamedAndNothingElseOfTheMessageIs(t *testing.T) {
+	for message, want := range map[string]string{
+		`relation "exporter_histories" does not exist`: "*pgconn.PgError: SQLSTATE 42P01: no relation exporter_histories",
+		// None of these is only a table's name.
+		`relation "mika@example.com" does not exist`:                "*pgconn.PgError: SQLSTATE 42P01",
+		`relation "https://pace.example/acme" does not exist`:       "*pgconn.PgError: SQLSTATE 42P01",
+		`relation "Mika Hu" does not exist`:                         "*pgconn.PgError: SQLSTATE 42P01",
+		`missing FROM-clause entry for table "mika"`:                "*pgconn.PgError: SQLSTATE 42P01",
+		`relation "users" does not exist at SELECT * FROM "users"`:  "*pgconn.PgError: SQLSTATE 42P01",
+		`relation "` + strings.Repeat("a", 64) + `" does not exist`: "*pgconn.PgError: SQLSTATE 42P01",
+	} {
+		if kind := Kind(fmt.Errorf("sweep: %w", &pgconn.PgError{Code: "42P01", Message: message})); kind != want {
+			t.Errorf("%s: %q, want %q", message, kind, want)
+		}
+	}
+	// Only for a table that is not there: another error's message may quote what somebody typed.
+	if kind := Kind(&pgconn.PgError{Code: "23505", Message: `relation "mika" does not exist`}); kind != "*pgconn.PgError: SQLSTATE 23505" {
+		t.Error(kind)
+	}
+
+	sent, _ := reports(t, func(_ *Client, logger *slog.Logger) {
+		logger.Error("task failed", "task", "plane.bgtasks.sweep", "error", &pgconn.PgError{
+			Code: "42P01", Message: `relation "exporter_histories" does not exist`, InternalQuery: "SELECT s3cret", Hint: "h1nt", Where: "wh3re",
+		})
+	})
+	count(t, sent, 1)
+	contains(t, sent[0], "plane.bgtasks.sweep *pgconn.PgError: SQLSTATE 42P01: no relation exporter_histories")
+	lacks(t, sent[0], "s3cret", "h1nt", "wh3re", "does not exist")
+}
+
 func TestNothingIsReportedByDefault(t *testing.T) {
 	t.Setenv("SENTRY_DSN", "")
 	client := FromEnv("pace-api")
