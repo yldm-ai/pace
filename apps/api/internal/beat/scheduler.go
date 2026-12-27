@@ -2,16 +2,11 @@ package beat
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"net"
 	"time"
 
-	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/yldm-tech/pace/apps/api/internal/broker"
 )
-
-// publishGrace is how long the broker may stay out of reach before a failed publish is an error. A task that could not be queued stays due and is tried again on the next tick, so a broker that is back within this has cost a late run and nothing else. It is several times the thirty seconds one dial may take, so no single attempt can use it up.
-const publishGrace = 2 * time.Minute
 
 // Publisher sends a task to the broker. The API's Celery publisher satisfies
 // this, so the beat reuses the same queue routing: a task the Go worker
@@ -113,30 +108,16 @@ func (scheduler *Scheduler) runDue(ctx context.Context, reportUnsupported bool) 
 	return nil
 }
 
-// publishFailureLevel is the level a failed publish is logged at, which is also what decides whether it is reported: errors are, warnings are not. A broker out of reach is a warning until it has been so for publishGrace. Any other failure is an error at once, since trying again does not mend it.
+// publishFailureLevel is the level a failed publish is logged at, which is also what decides whether it is reported: errors are, warnings are not. A broker out of reach is a warning until it has been so for broker.Grace. Any other failure is an error at once, since trying again does not mend it.
 func (scheduler *Scheduler) publishFailureLevel(tickStart time.Time, err error) slog.Level {
-	if !brokerUnreachable(err) {
+	if !broker.Unreachable(err) {
 		return slog.LevelError
 	}
 	if scheduler.unreachableSince.IsZero() {
 		scheduler.unreachableSince = tickStart
 	}
-	if scheduler.clock().Sub(scheduler.unreachableSince) >= publishGrace {
+	if scheduler.clock().Sub(scheduler.unreachableSince) >= broker.Grace {
 		return slog.LevelError
 	}
 	return slog.LevelWarn
-}
-
-// brokerUnreachable reports whether err is the connection to the broker failing, as opposed to the broker or the encoder refusing the message: a dial that timed out, was refused or found no address, or a connection that was lost or that the broker closed because it is stopping.
-func brokerUnreachable(err error) bool {
-	var network net.Error
-	if errors.As(err, &network) || errors.Is(err, amqp.ErrClosed) {
-		return true
-	}
-	var protocol *amqp.Error
-	if !errors.As(err, &protocol) {
-		return false
-	}
-	// amqp091 turns whatever broke the socket into a frame error of its own, keeping only the text.
-	return protocol.Code == amqp.ConnectionForced || protocol.Code == amqp.FrameError && !protocol.Server
 }
