@@ -2,13 +2,10 @@ package beat
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
 	"reflect"
-	"syscall"
 	"testing"
 	"time"
 
@@ -40,15 +37,15 @@ func (memory *memorySchedule) MarkRun(_ context.Context, entry Entry, now time.T
 	return nil
 }
 
-// broker fails every publish with err while it is set, and each attempt takes the time a dial would.
-type broker struct {
+// fakeBroker fails every publish with err while it is set, and each attempt takes the time a dial would.
+type fakeBroker struct {
 	err     error
 	takes   time.Duration
 	now     *time.Time
 	reached []string
 }
 
-func (b *broker) PublishRaw(_ context.Context, taskName string, _ []any, _ map[string]any) error {
+func (b *fakeBroker) PublishRaw(_ context.Context, taskName string, _ []any, _ map[string]any) error {
 	*b.now = b.now.Add(b.takes)
 	if b.err != nil {
 		return b.err
@@ -77,7 +74,7 @@ func (l *levels) take() []slog.Level {
 }
 
 // sweepScheduler has the five-minute sweep last run at 09:35 and the clock at 09:40, so it is due.
-func sweepScheduler(t *testing.T) (*Scheduler, *memorySchedule, *broker, *levels, *time.Time) {
+func sweepScheduler(t *testing.T) (*Scheduler, *memorySchedule, *fakeBroker, *levels, *time.Time) {
 	t.Helper()
 	spec, err := parseCrontab("*/5", "*", "*", "*", "*", "UTC")
 	if err != nil {
@@ -86,7 +83,7 @@ func sweepScheduler(t *testing.T) (*Scheduler, *memorySchedule, *broker, *levels
 	now := time.Date(2026, 12, 25, 9, 40, 0, 0, time.UTC)
 	lastRun := now.Add(-5 * time.Minute)
 	memory := &memorySchedule{entries: []Entry{{ID: 1, Name: "sweep", Task: sweepTask, Enabled: true, LastRunAt: &lastRun, Crontab: &spec}}}
-	link := &broker{now: &now}
+	link := &fakeBroker{now: &now}
 	logged := &levels{Handler: slog.DiscardHandler}
 	scheduler := NewScheduler(nil, link, slog.New(enabled{logged}))
 	scheduler.store = memory
@@ -175,29 +172,6 @@ func TestAFailureThatIsNotTheConnectionIsAnErrorAtOnce(t *testing.T) {
 	tick(t, scheduler)
 	if got := logged.take(); !reflect.DeepEqual(got, []slog.Level{slog.LevelError}) {
 		t.Fatalf("logged at %v, want one error", got)
-	}
-}
-
-func TestBrokerUnreachable(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{"dial timeout", dialTimeout(t), true},
-		{"refused", &net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}, true},
-		{"no address", &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", IsNotFound: true}}, true},
-		{"connection already closed", amqp.ErrClosed, true},
-		{"connection lost while waiting for an answer", &amqp.Error{Code: amqp.FrameError, Reason: "EOF"}, true},
-		{"broker stopping", &amqp.Error{Code: amqp.ConnectionForced, Server: true}, true},
-		{"broker rejected a frame", &amqp.Error{Code: amqp.FrameError, Server: true}, false},
-		{"credentials", amqp.ErrCredentials, false},
-		{"queue declared differently", &amqp.Error{Code: amqp.PreconditionFailed, Server: true}, false},
-		{"message that does not encode", errors.New("encode Celery task"), false},
-	} {
-		if got := brokerUnreachable(fmt.Errorf("publish: %w", test.err)); got != test.want {
-			t.Errorf("%s: unreachable = %v, want %v", test.name, got, test.want)
-		}
 	}
 }
 

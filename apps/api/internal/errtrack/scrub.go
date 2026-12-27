@@ -8,6 +8,7 @@ import (
 
 	"github.com/getsentry/sentry-go"
 	"github.com/jackc/pgx/v5/pgconn"
+	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 var sqlState = regexp.MustCompile(`^[0-9A-Z]{5}$`)
@@ -18,7 +19,7 @@ const undefinedTable = "42P01"
 // missingRelation is the whole message PostgreSQL gives that error. The name has to be a plain lower-case identifier, which is what every table of the schema is called and what an address, a URL or a sentence is not. A server that answers in another language does not match, and its name is left out.
 var missingRelation = regexp.MustCompile(`^relation "([a-z_][a-z0-9_]{0,62})" does not exist$`)
 
-// Kind is the Go types err wraps, outermost first, with the SQLSTATE of a PostgreSQL error and the status another service answered. It is never an error's text; an error that is nothing but text has no kind.
+// Kind is the Go types err wraps, outermost first, with the SQLSTATE of a PostgreSQL error, the reply code of a broker error and the status another service answered. It is never an error's text; an error that is nothing but text has no kind.
 //
 // The one thing read out of a text is the name of a table that does not exist. It comes from the query, so it is a constant of the code like the rest, and without it the report does not say what is missing.
 func Kind(err error) string {
@@ -53,11 +54,60 @@ func Kind(err error) string {
 			kinds = append(kinds, "no relation "+name[1])
 		}
 	}
+	var broker *amqp.Error
+	if errors.As(err, &broker) {
+		kinds = append(kinds, amqpReply(broker))
+	}
 	var answered interface{ HTTPStatus() int }
 	if errors.As(err, &answered) && answered.HTTPStatus() > 0 {
 		kinds = append(kinds, fmt.Sprintf("status %d", answered.HTTPStatus()))
 	}
 	return strings.Join(kinds, ": ")
+}
+
+// amqpReplies are the names AMQP 0-9-1 gives its reply codes.
+var amqpReplies = map[int]string{
+	amqp.ContentTooLarge:    "CONTENT_TOO_LARGE",
+	amqp.NoRoute:            "NO_ROUTE",
+	amqp.NoConsumers:        "NO_CONSUMERS",
+	amqp.ConnectionForced:   "CONNECTION_FORCED",
+	amqp.InvalidPath:        "INVALID_PATH",
+	amqp.AccessRefused:      "ACCESS_REFUSED",
+	amqp.NotFound:           "NOT_FOUND",
+	amqp.ResourceLocked:     "RESOURCE_LOCKED",
+	amqp.PreconditionFailed: "PRECONDITION_FAILED",
+	amqp.FrameError:         "FRAME_ERROR",
+	amqp.SyntaxError:        "SYNTAX_ERROR",
+	amqp.CommandInvalid:     "COMMAND_INVALID",
+	amqp.ChannelError:       "CHANNEL_ERROR",
+	amqp.UnexpectedFrame:    "UNEXPECTED_FRAME",
+	amqp.ResourceError:      "RESOURCE_ERROR",
+	amqp.NotAllowed:         "NOT_ALLOWED",
+	amqp.NotImplemented:     "NOT_IMPLEMENTED",
+	amqp.InternalError:      "INTERNAL_ERROR",
+}
+
+// socketEnds are the ways a connection breaks, by how the client's text for it ends. The text itself holds both addresses.
+var socketEnds = []string{"EOF", "i/o timeout", "connection reset by peer", "broken pipe"}
+
+// amqpReply is the code of a broker error, its name, and which side raised it. The reason text is left out, since it names queues, hosts and users; of a socket that broke, which the client reports as a frame error, it says how.
+func amqpReply(err *amqp.Error) string {
+	reply := fmt.Sprintf("AMQP %d", err.Code)
+	if name := amqpReplies[err.Code]; name != "" {
+		reply += " " + name
+	}
+	if err.Server {
+		return reply + " from the broker"
+	}
+	reply += " from the client"
+	if err.Code == amqp.FrameError {
+		for _, end := range socketEnds {
+			if strings.HasSuffix(err.Reason, end) {
+				return reply + ": " + end
+			}
+		}
+	}
+	return reply
 }
 
 // stack is the calling goroutine's stack without this package's and slog's own frames. The frames of a panic are still on it while a deferred function reports it.

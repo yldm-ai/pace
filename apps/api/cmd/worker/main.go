@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/yldm-tech/pace/apps/api/internal/auth"
 	"github.com/yldm-tech/pace/apps/api/internal/config"
@@ -184,22 +183,8 @@ func main() {
 	worker.NewProjectInvitationTasks(db, emailDefaults, repository, worker.SMTPMailer{}, logger).Register(consumer)
 	logger.Info("worker starting", "tasks", strings.Join(consumer.TaskNames(), ","))
 
-	for {
-		err := consumer.Run(ctx)
-		if ctx.Err() != nil {
-			// A task held until its eta is still running in the background; give it the chance to finish what it started.
-			consumer.Wait()
-			logger.Info("worker stopped")
-			return
-		}
-		logger.Error("consumer stopped, reconnecting", "error", err)
-		select {
-		case <-ctx.Done():
-			consumer.Wait()
-			return
-		case <-time.After(5 * time.Second):
-		}
-	}
+	consumer.RunUntilStopped(ctx)
+	logger.Info("worker stopped")
 }
 
 // retentionDays mirrors settings._retention_days: the default is used when the

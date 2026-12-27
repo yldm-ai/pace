@@ -17,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
+	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 // project is a Sentry project that keeps what it was sent.
@@ -296,4 +297,20 @@ func TestAMalformedDSNIsLoggedAndLeavesReportingOff(t *testing.T) {
 	}
 	contains(t, out.String(), "error reporting is off")
 	lacks(t, out.String(), "s3cret")
+}
+
+func TestABrokerErrorIsNamedByItsCodeAndNotItsReason(t *testing.T) {
+	for want, err := range map[string]*amqp.Error{
+		"*amqp091.Error: AMQP 320 CONNECTION_FORCED from the broker":                     {Code: amqp.ConnectionForced, Reason: "CONNECTION_FORCED - closed by mika", Server: true},
+		"*amqp091.Error: AMQP 406 PRECONDITION_FAILED from the broker":                   {Code: amqp.PreconditionFailed, Reason: "delivery on queue mika timed out", Server: true},
+		"*amqp091.Error: AMQP 999 from the broker":                                       {Code: 999, Reason: "mika", Server: true},
+		"*amqp091.Error: AMQP 501 FRAME_ERROR from the client: EOF":                      {Code: amqp.FrameError, Reason: "EOF"},
+		"*amqp091.Error: AMQP 501 FRAME_ERROR from the client: i/o timeout":              {Code: amqp.FrameError, Reason: "read tcp 10.0.0.1:5000->10.0.0.2:5672: i/o timeout"},
+		"*amqp091.Error: AMQP 501 FRAME_ERROR from the client: connection reset by peer": {Code: amqp.FrameError, Reason: "read tcp 10.0.0.1:5000->10.0.0.2:5672: read: connection reset by peer"},
+		"*amqp091.Error: AMQP 501 FRAME_ERROR from the client":                           {Code: amqp.FrameError, Reason: "mika"},
+	} {
+		if kind := Kind(fmt.Errorf("broker connection closed: %w", err)); kind != want {
+			t.Errorf("%q, want %q", kind, want)
+		}
+	}
 }

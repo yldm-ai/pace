@@ -19,6 +19,7 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/yldm-tech/pace/apps/api/internal/broker"
 	"github.com/yldm-tech/pace/apps/api/internal/errtrack"
 )
 
@@ -41,7 +42,17 @@ type Consumer struct {
 	running sync.WaitGroup
 	// reports is told of a task that panicked before the panic takes the process down, as it always has. Nil reports nothing.
 	reports *errtrack.Client
+	// held is how long the last Run consumed before it ended, and zero when it never got that far.
+	held time.Duration
 }
+
+// reconnectWait is the pause between a connection that ended and the next attempt.
+const reconnectWait = 5 * time.Second
+
+// cancelledByBroker is the broker ending the consumer while the channel stays open, which it does when the queue is deleted. It is a type of its own because the type is all a report says of an error.
+type cancelledByBroker struct{}
+
+func (cancelledByBroker) Error() string { return "the broker cancelled the consumer" }
 
 func NewConsumer(brokerURL, queue string, logger *slog.Logger) *Consumer {
 	if queue == "" {
@@ -76,9 +87,43 @@ func (consumer *Consumer) TaskNames() []string {
 	return names
 }
 
-// Run consumes until the context is cancelled or the connection drops. The
-// caller is expected to restart it; the process supervisor handles backoff.
+// RunUntilStopped consumes until the context is cancelled, connecting again whenever the connection ends, and then waits for the held tasks.
+func (consumer *Consumer) RunUntilStopped(ctx context.Context) {
+	defer consumer.Wait()
+	var outage outage
+	for {
+		err := consumer.Run(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		consumer.logger.Log(ctx, outage.level(time.Now(), consumer.held, err), "consumer stopped, reconnecting", "error", err, "consumed_for", consumer.held)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(reconnectWait):
+		}
+	}
+}
+
+// outage is a stretch of time in which the worker could not keep consuming.
+type outage struct{ since time.Time }
+
+// level is the level a Run that ended is logged at, which is also what decides whether it is reported: errors are, warnings are not. held is how long that Run consumed.
+//
+// A lost connection is a warning until the worker has gone broker.Grace without one that lasts: what was not acknowledged is delivered again, so a broker that restarts costs a delay. A connection has to last that long to end the outage, or a broker that accepts the worker and drops it again each time would never be reported. Any other failure is an error at once, since connecting again does not mend it.
+func (o *outage) level(now time.Time, held time.Duration, err error) slog.Level {
+	if o.since.IsZero() || held >= broker.Grace {
+		o.since = now
+	}
+	if broker.Unreachable(err) && now.Sub(o.since) < broker.Grace {
+		return slog.LevelWarn
+	}
+	return slog.LevelError
+}
+
+// Run consumes until the context is cancelled or the connection or its channel ends, and says why it did. RunUntilStopped starts it again.
 func (consumer *Consumer) Run(ctx context.Context) error {
+	consumer.held = 0
 	connection, err := amqp.Dial(consumer.brokerURL)
 	if err != nil {
 		return fmt.Errorf("connect to Celery broker: %w", err)
@@ -89,6 +134,8 @@ func (consumer *Consumer) Run(ctx context.Context) error {
 		return fmt.Errorf("open Celery broker channel: %w", err)
 	}
 	defer channel.Close()
+	// The channel is told of its own end and of the connection's. Asking before anything else is sent leaves no moment in which the reason could be missed.
+	closed := channel.NotifyClose(make(chan *amqp.Error, 1))
 	if err := channel.Qos(consumer.prefetch, 0, false); err != nil {
 		return fmt.Errorf("set broker prefetch: %w", err)
 	}
@@ -103,19 +150,27 @@ func (consumer *Consumer) Run(ctx context.Context) error {
 	lanes := consumer.startLanes(ctx)
 	// Closing the lanes before the channel and the connection lets the tasks still running finish and acknowledge.
 	defer lanes.stop()
-	closed := connection.NotifyClose(make(chan *amqp.Error, 1))
+	consumer.logger.Info("consuming", "queue", consumer.queue)
+	started := time.Now()
+	defer func() { consumer.held = time.Since(started) }()
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case reason := <-closed:
-			if reason == nil {
-				return nil
-			}
-			return fmt.Errorf("broker connection closed: %w", reason)
+		case reason, ok := <-closed:
+			return closeReason(reason, ok)
 		case delivery, ok := <-deliveries:
 			if !ok {
-				return nil
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				// The deliveries end together with the channel, and select picks either; the reason was handed over before they ended.
+				select {
+				case reason, ok := <-closed:
+					return closeReason(reason, ok)
+				default:
+					return cancelledByBroker{}
+				}
 			}
 			ready, dispatch := consumer.prepare(delivery)
 			if !dispatch {
@@ -126,6 +181,14 @@ func (consumer *Consumer) Run(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// closeReason is the error for what NotifyClose handed over, which is nothing when the channel was already closed.
+func closeReason(reason *amqp.Error, given bool) error {
+	if !given || reason == nil {
+		reason = amqp.ErrClosed
+	}
+	return fmt.Errorf("broker connection closed: %w", reason)
 }
 
 // task is one delivery with its body already read, which happens before it is handed to a lane so the lane can be chosen by what the task works on.
